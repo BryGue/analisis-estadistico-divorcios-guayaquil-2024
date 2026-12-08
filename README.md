@@ -5,6 +5,10 @@ Estudio estadístico descriptivo y multivariante sobre los registros oficiales d
 ## Objetivo del Proyecto
 Modelar el perfil demográfico, socioeducativo y familiar de los divorcios en Guayaquil mediante análisis univariante (tablas de frecuencia, histogramas, ojivas, diagramas de caja y medidas de dispersión) y análisis multivariante (matrices de correlación y varianzas-covarianzas)
 
+## Ver Dashboard en Línea
+
+[Abrir Dashboard en vivo](https://brygue.github.io/analisis-estadistico-divorcios-guayaquil-2024/#estad%C3%ADstica-multivariante)
+
 ## Stack Técnico
 * **Lenguaje:** R
 * **Librerías:** `dplyr`, `tidyr`, `ggplot2`, `knitr`, `GGally`
