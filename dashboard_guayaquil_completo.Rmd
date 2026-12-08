@@ -1,0 +1,425 @@
+---
+title: "Estadística Descriptiva – Guayaquil"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: scroll
+---
+
+```{r setup, include=FALSE}
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(knitr)
+library(GGally)
+library(e1071)
+
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE
+)
+```
+
+```{r datos}
+datos <- read.csv(
+  file.choose(),
+  sep = ";",
+  encoding = "Latin1"
+)
+
+gua <- datos |>
+  filter(cant_insc == "Guayaquil") |>
+  mutate(across(
+    c(edad_1, edad_2, dur_mat, hijos_1, hijos_2),
+    ~ suppressWarnings(as.numeric(.))
+  ))
+```
+
+```{r funciones}
+tabla_frecuencias <- function(x, n_clases = NULL) {
+  x <- x[!is.na(x)]
+  if (is.null(n_clases)) n_clases <- nclass.Sturges(x)
+
+  breaks <- pretty(range(x), n = n_clases)
+  intervalos <- cut(x, breaks = breaks,
+                    right = FALSE, include.lowest = TRUE)
+
+  tabla <- as.data.frame(table(intervalos))
+  names(tabla) <- c("Clase", "Frecuencia")
+
+  tabla |>
+    mutate(
+      Frec_rel = Frecuencia / sum(Frecuencia),
+      Frec_acu = cumsum(Frecuencia)
+    )
+}
+
+get_mode <- function(x) {
+   uniqx <- unique(x)
+   uniqx[which.max(tabulate(match(x, uniqx)))]
+}
+
+resumen_cuant <- function(x) {
+  x <- x[!is.na(x)]
+  data.frame(
+    n = length(x),
+    media = mean(x),
+    mediana = median(x),
+    moda = get_mode(x),
+    minimo = min(x),
+    maximo = max(x),
+    sesgo = skewness(x),
+    varianza = var(x),
+    desv_est = sd(x),
+    Q1 = quantile(x, 0.25),
+    Q3 = quantile(x, 0.75),
+    IQR = IQR(x)
+  )
+}
+```
+
+# Variables Cualitativas
+
+## Nivel de instrucción {data-height=500}
+
+### Nivel de instrucción {data-width=30}
+```{r}
+kable(
+  gua |> count(niv_inst1, name = "Frecuencia"),
+  digits = 3
+)
+```
+
+### Gráfico {data-width=80}
+```{r}
+data_graph <- gua |> 
+  filter(!is.na(niv_inst1), niv_inst1 != "Sin información") |>
+  count(niv_inst1) |>
+  mutate(prop = n / sum(n))
+
+ggplot(data_graph, aes(x = niv_inst1, y = prop)) +
+  geom_col(fill = "#4e79a7") + # Usamos geom_col para valores precalculados
+  geom_text(aes(label = round(prop, 2)), vjust = -0.5, size=3) + # Etiqueta decimal
+  scale_y_continuous(limits = c(0, 1), name = "Proporción") + # Escala fija de 0 a 1
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## Autoidentificación étnica {data-height=500}
+
+### Autoidentificación étnica {data-width=30}
+```{r}
+kable(
+  gua |> count(p_etnica1, name = "Frecuencia"),
+  digits = 3
+)
+```
+
+### Gráfico {data-width=80}
+```{r}
+data_graph <- gua |> 
+  count(p_etnica1) |>
+  mutate(prop = n / sum(n))
+
+ggplot(data_graph, aes(x = p_etnica1, y = prop)) +
+  geom_col(fill = "#59a14f") +
+  geom_text(aes(label = round(prop, 2)), vjust = -0.5, size=3) +
+  scale_y_continuous(limits = c(0, 1), name = "Proporción") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## Área de residencia {data-height=500}
+
+### Área de residencia {data-width=30}
+```{r}
+kable(
+  gua |> count(area_1, name = "Frecuencia"),
+  digits = 3
+)
+```
+
+### Gráfico {data-width=80}
+```{r}
+data_graph <- gua |> 
+  count(area_1) |>
+  mutate(prop = n / sum(n))
+
+ggplot(data_graph, aes(x = area_1, y = prop)) +
+  geom_col(fill = "#edc948") +
+  geom_text(aes(label = round(prop, 2)), vjust = -0.5, size=3) +
+  scale_y_continuous(limits = c(0, 1), name = "Proporción") +
+  theme_minimal()
+```
+
+# Variables Cuantitativas
+
+## Edad del hombre {data-height=550}
+
+### Edad del hombre {data-width=20}
+```{r}
+kable(tabla_frecuencias(gua$edad_1), digits = 3)
+```
+
+### Gráfico {data-width=50}
+```{r}
+ggplot(gua, aes(x = edad_1, y = ..count../sum(..count..))) +
+  geom_histogram(bins = 10, fill="steelblue", color = "white") +
+  geom_text(stat = "bin", bins = 10, aes(label = round(..count../sum(..count..), 2)), vjust = -0.5, size = 3) +
+  labs(y = "Proporción") +
+  theme_minimal()
+```
+
+### Boxplot {data-width=50}
+```{r}
+ggplot(gua, aes(y = edad_1)) +
+  geom_boxplot(fill="steelblue", alpha=0.5) +
+  theme_minimal()
+```
+
+### Resumen {data-width=20}
+```{r}
+resumen_cuant(gua$edad_1) |>
+  tidyr::pivot_longer(
+    everything(),
+    names_to = "Estadístico",
+    values_to = "Valor"
+  ) |>
+  knitr::kable(digits = 3)
+```
+
+## Edad de la mujer {data-height=570}
+
+### Edad de la mujer {data-width=20}
+```{r}
+kable(tabla_frecuencias(gua$edad_2), digits = 3)
+```
+
+### Gráfico {data-width=50}
+```{r}
+ggplot(gua, aes(x = edad_2, y = ..count../sum(..count..))) +
+  geom_histogram(bins = 10, fill="pink", color = "white") +
+  geom_text(stat = "bin", bins = 10, aes(label = round(..count../sum(..count..), 2)), vjust = -0.5, size = 3) +
+  labs(y = "Proporción") +
+  theme_minimal()
+```
+
+### Boxplot {data-width=50}
+```{r}
+ggplot(gua, aes(y = edad_2)) +
+  geom_boxplot(fill="pink", alpha=0.5) +
+  theme_minimal()
+```
+
+### Resumen {data-width=20}
+```{r}
+resumen_cuant(gua$edad_2) |>
+  tidyr::pivot_longer(
+    everything(),
+    names_to = "Estadístico",
+    values_to = "Valor"
+  ) |>
+  knitr::kable(digits = 3)
+```
+
+## Duración del matrimonio {data-height=550}
+
+### Duración del matrimonio {data-width=20}
+```{r}
+kable(tabla_frecuencias(gua$dur_mat), digits = 3)
+```
+
+### Gráfico {data-width=50}
+```{r}
+ggplot(gua, aes(x = dur_mat, y = ..count../sum(..count..))) +
+  geom_histogram(bins = 10, fill="orange", color = "white") +
+  geom_text(stat = "bin", bins = 10, aes(label = round(..count../sum(..count..), 2)), vjust = -0.5, size = 3) +
+  labs(y = "Proporción") +
+  theme_minimal()
+```
+
+### Boxplot {data-width=50}
+```{r}
+ggplot(gua, aes(y = dur_mat)) +
+  geom_boxplot(fill="orange", alpha=0.5) +
+  theme_minimal()
+```
+
+### Resumen {data-width=20}
+```{r}
+resumen_cuant(gua$dur_mat) |>
+  tidyr::pivot_longer(
+    everything(),
+    names_to = "Estadístico",
+    values_to = "Valor"
+  ) |>
+  knitr::kable(digits = 3)
+```
+
+## Número de hijos (hombre) {data-height=550}
+
+### Número de hijos (hombre) {data-width=20}
+```{r}
+kable(tabla_frecuencias(gua$hijos_1), digits = 3)
+```
+
+### Gráfico {data-width=50}
+```{r}
+ggplot(gua, aes(x = hijos_1, y = ..count../sum(..count..))) +
+  geom_histogram(binwidth = 1, fill="lightgreen", color = "white") +
+  geom_text(stat = "bin", binwidth = 1, aes(label = round(..count../sum(..count..), 2)), vjust = -0.5, size = 3) +
+  labs(y = "Proporción") +
+  theme_minimal()
+```
+
+### Boxplot {data-width=50}
+```{r}
+ggplot(gua, aes(y = hijos_1)) +
+  geom_boxplot(fill="lightgreen", alpha=0.5) +
+  theme_minimal()
+```
+
+### Resumen {data-width=20}
+```{r}
+resumen_cuant(gua$hijos_1) |>
+  tidyr::pivot_longer(
+    everything(),
+    names_to = "Estadístico",
+    values_to = "Valor"
+  ) |>
+  knitr::kable(digits = 3)
+```
+
+## Número de hijos (mujer) {data-height=550}
+
+### Número de hijos (mujer) {data-width=20}
+```{r}
+kable(tabla_frecuencias(gua$hijos_2), digits = 3)
+```
+
+### Gráfico {data-width=50}
+```{r}
+ggplot(gua, aes(x = hijos_2, y = ..count../sum(..count..))) +
+  geom_histogram(binwidth = 1, fill="lightgreen", color = "white") +
+  geom_text(stat = "bin", binwidth = 1, aes(label = round(..count../sum(..count..), 2)), vjust = -0.5, size = 3) +
+  labs(y = "Proporción") +
+  theme_minimal()
+```
+
+### Boxplot {data-width=50}
+```{r}
+ggplot(gua, aes(y = hijos_2)) +
+  geom_boxplot(fill="lightgreen", alpha=0.5) +
+  theme_minimal()
+```
+
+### Resumen {data-width=20}
+```{r}
+resumen_cuant(gua$hijos_2) |>
+  tidyr::pivot_longer(
+    everything(),
+    names_to = "Estadístico",
+    values_to = "Valor"
+  ) |>
+  knitr::kable(digits = 3)
+```
+
+# Estadística Multivariante
+  
+## Matriz de dispersión y ojivas
+### Matriz de dispersión
+```{r}
+vars <- c("edad_1", "edad_2", "dur_mat", "hijos_1", "hijos_2")
+sub <- gua |> select(all_of(vars)) |> na.omit()
+ggpairs(sub)
+```
+
+### Ojivas múltiples
+```{r}
+sub_long <- sub |> pivot_longer(everything())
+ggplot(sub_long, aes(value, color = name)) +
+  stat_ecdf() +
+  theme_minimal()
+```
+
+### Diagramas de caja múltiples
+```{r}
+ggplot(sub_long, aes(name, value, fill = name)) +
+  geom_boxplot() +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+
+## Matriz de correlación {data-height=500}
+
+### Matriz de correlación {data-width=40}
+```{r}
+mat_cor <- cor(sub, use = "pairwise.complete.obs")
+kable(mat_cor, digits = 3)
+```
+
+### Gráfico {data-width=60}
+```{r}
+cor_long <- as.data.frame(as.table(mat_cor))
+ggplot(cor_long, aes(Var1, Var2, fill = Freq)) +
+  geom_tile() +
+  scale_fill_gradient2(limits = c(-1, 1)) +
+  theme_minimal()
+```
+
+## Matriz de covarianzas {data-height=500}
+
+### Matriz de covarianzas {data-width=40}
+```{r}
+mat_cov <- cov(sub, use = "pairwise.complete.obs")
+kable(mat_cov, digits = 3)
+```
+
+### Gráfico {data-width=60}
+```{r}
+cov_long <- as.data.frame(as.table(mat_cov))
+ggplot(cov_long, aes(Var1, Var2, fill = Freq)) +
+  geom_tile() +
+  theme_minimal()
+```
+
+## Gráfico multivariante de dispersión {data-height=500}
+
+### Gráfico multivariante de dispersión {data-width=40}
+```{r}
+datos_para_graficar <- sub %>%
+  mutate(Indice = row_number()) %>%
+  pivot_longer(
+    cols = -Indice, 
+    names_to = "NombreVariable", 
+    values_to = "Valor"
+  )
+
+ggplot(datos_para_graficar, aes(x = Indice, y = Valor, color = NombreVariable)) +
+  geom_point(alpha = 0.3, size = 1) +
+  labs(
+    title = "Dispersión Multivariante Facetada", 
+    x = "Índice de Observación", 
+    y = "Valor Numérico", 
+    color = "Variable"
+  ) +
+  theme_minimal() +
+  facet_wrap(~NombreVariable, scales = "free_y") +
+  theme(legend.position = "bottom")
+```
+
+### Gráfico multivariante de dispersión superpuesta {data-width=40}
+```{r}
+ggplot(datos_para_graficar, aes(x = Indice, y = Valor, color = NombreVariable)) +
+  geom_point(alpha = 0.3, size = 1) +
+  labs(
+    title = "Dispersión Multivariante Superpuesta", 
+    x = "Índice de Observación", 
+    y = "Valor Numérico", 
+    color = "Variables"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
